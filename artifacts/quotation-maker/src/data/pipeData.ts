@@ -253,7 +253,7 @@ const BASE_PIPE_DATA: PipeSpec[] = [
 // dn = nominal outside diameter, e = wall thickness for the PN's SDR (Table 4),
 // ρ = 0.95 g/cm³ (950 kg/m³).
 
-const PE_DENSITY = 0.95; // g/cm³
+const PE_DENSITY = 1; // g/cm³
 
 function pipeWeightKgPerM(od: number, wall: number): number {
   return (Math.PI * (od - wall) * wall * PE_DENSITY) / 1000;
