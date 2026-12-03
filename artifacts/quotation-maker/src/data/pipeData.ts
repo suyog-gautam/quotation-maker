@@ -1,9 +1,7 @@
-import { NS40_TABLE, PE100_PN_SDR, pnNumber } from "./ns40";
-
 export type PNRating =
-"3 PN"
-| "4 PN"
-| "5 PN"
+  | "3 PN"
+  | "4 PN"
+  | "5 PN"
   | "6 PN"
   | "8 PN"
   | "10 PN"
@@ -19,15 +17,15 @@ export interface PipeSpec {
 }
 
 export const PN_RATINGS: PNRating[] = [
-"3 PN",
- "4 PN",
-"5 PN",
+  "3 PN",
+  "4 PN",
+  "5 PN",
   "6 PN",
   "8 PN",
-   "10 PN",
+  "10 PN",
   "12.5 PN",
-   "16 PN",
-   "20 PN",
+  "16 PN",
+  "20 PN",
 ];
 
 // Sizes up to 200 mm: existing average weights (kg/m), unchanged.
@@ -245,41 +243,105 @@ const BASE_PIPE_DATA: PipeSpec[] = [
   },
 ];
 
-
-// ─── Sizes above 200 mm (225–400 mm) ──────────────────────────────────────────
-// Average weight = (min weight + max weight) / 2, from NS 40:2079 dimensions:
-//   min weight = π × eMin × (dn − eMin) × ρ / 1000   (kg/m)
-//   max weight = π × eMax × (dn − eMax) × ρ / 1000   (kg/m)
-// dn = nominal outside diameter, e = wall thickness for the PN's SDR (Table 4),
-// ρ = 0.95 g/cm³ (950 kg/m³).
-
-const PE_DENSITY = 1; // g/cm³
-
-function pipeWeightKgPerM(od: number, wall: number): number {
-  return (Math.PI * (od - wall) * wall * PE_DENSITY) / 1000;
-}
-
-function nsAverageWeight(dnMm: number, pn: PNRating): number | undefined {
-  const size = NS40_TABLE[dnMm];
-  const sdr = PE100_PN_SDR[String(pnNumber(pn))];
-  const wall = size && sdr ? size.wall[String(sdr)] : undefined;
-  if (!size || !wall) return undefined;
-  const minWt = pipeWeightKgPerM(dnMm, wall[0]);
-  const maxWt = pipeWeightKgPerM(dnMm, wall[1]);
-  return Math.round(((minWt + maxWt) / 2) * 1000) / 1000;
-}
-
-const ALL_PNS: PNRating[] = ["3 PN", "4 PN", "5 PN", "6 PN", "8 PN", "10 PN", "12.5 PN", "16 PN", "20 PN"];
-const LARGE_SIZES_MM = [225, 250, 280, 315, 355, 400];
-
-const LARGE_PIPE_DATA: PipeSpec[] = LARGE_SIZES_MM.map((dn) => {
-  const avgWeights: Partial<Record<PNRating, number>> = {};
-  for (const pn of ALL_PNS) {
-    const w = nsAverageWeight(dn, pn);
-    if (w !== undefined) avgWeights[pn] = w;
-  }
-  return { dnLabel: `${dn}mm`, dnMm: dn, outsideDia: String(dn), avgWeights };
-});
+// Sizes above 200 mm (225–400 mm): average weights (kg/m) per NS 40: 2079 chart.
+const LARGE_PIPE_DATA: PipeSpec[] = [
+  {
+    dnLabel: "225mm",
+    dnMm: 225,
+    outsideDia: "225",
+    avgWeights: {
+      "3 PN": 3.835,
+      "4 PN": 4.753,
+      "5 PN": 5.938,
+      "6 PN": 7.282,
+      "8 PN": 8.834,
+      "10 PN": 10.859,
+      "12.5 PN": 13.138,
+      "16 PN": 15.627,
+      "20 PN": 18.517,
+    },
+  },
+  {
+    dnLabel: "250mm",
+    dnMm: 250,
+    outsideDia: "250",
+    avgWeights: {
+      "3 PN": 4.697,
+      "4 PN": 5.824,
+      "5 PN": 7.348,
+      "6 PN": 8.978,
+      "8 PN": 10.868,
+      "10 PN": 13.345,
+      "12.5 PN": 16.218,
+      "16 PN": 19.306,
+      "20 PN": 22.795,
+    },
+  },
+  {
+    dnLabel: "280mm",
+    dnMm: 280,
+    outsideDia: "280",
+    avgWeights: {
+      "3 PN": 5.953,
+      "4 PN": 7.294,
+      "5 PN": 9.157,
+      "6 PN": 11.211,
+      "8 PN": 13.663,
+      "10 PN": 16.76,
+      "12.5 PN": 20.324,
+      "16 PN": 24.244,
+      "20 PN": 28.615,
+    },
+  },
+  {
+    dnLabel: "315mm",
+    dnMm: 315,
+    outsideDia: "315",
+    avgWeights: {
+      "3 PN": 7.479,
+      "4 PN": 9.253,
+      "5 PN": 11.61,
+      "6 PN": 14.136,
+      "8 PN": 17.313,
+      "10 PN": 21.202,
+      "12.5 PN": 25.718,
+      "16 PN": 30.611,
+      "20 PN": 36.194,
+    },
+  },
+  {
+    dnLabel: "355mm",
+    dnMm: 355,
+    outsideDia: "355",
+    avgWeights: {
+      "3 PN": 9.514,
+      "4 PN": 11.714,
+      "5 PN": 14.716,
+      "6 PN": 17.949,
+      "8 PN": 21.908,
+      "10 PN": 26.887,
+      "12.5 PN": 32.594,
+      "16 PN": 38.946,
+      "20 PN": 45.945,
+    },
+  },
+  {
+    dnLabel: "400mm",
+    dnMm: 400,
+    outsideDia: "400",
+    avgWeights: {
+      "3 PN": 12.059,
+      "4 PN": 14.875,
+      "5 PN": 18.591,
+      "6 PN": 22.832,
+      "8 PN": 27.875,
+      "10 PN": 34.254,
+      "12.5 PN": 41.372,
+      "16 PN": 49.424,
+      "20 PN": 58.329,
+    },
+  },
+];
 
 export const PIPE_DATA: PipeSpec[] = [...BASE_PIPE_DATA, ...LARGE_PIPE_DATA];
 
