@@ -48,6 +48,14 @@ const inputCls =
   "w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-50 disabled:text-slate-500";
 const labelCls = "block text-xs font-medium text-slate-500 mb-1";
 
+function numericDecimal(value: string) {
+  const numeric = value.replace(/[^\d.]/g, "");
+  const point = numeric.indexOf(".");
+  return point === -1
+    ? numeric
+    : `${numeric.slice(0, point + 1)}${numeric.slice(point + 1).replace(/\./g, "")}`;
+}
+
 function StatusPill({ s }: { s: Status }) {
   if (!s) return <span className="text-xs text-slate-300">—</span>;
   return (
@@ -294,13 +302,13 @@ export default function TestReportPage() {
                     <input className={inputCls} value={p.batchNo} onChange={(e) => updatePipe(p.id, { batchNo: e.target.value })} />
                   </Field>
                   <div className="col-span-2">
-                    <Field label="Length of Pcs./Coil" required>
-                      <input className={inputCls} value={p.length} placeholder="e.g. 100 meters" onChange={(e) => updatePipe(p.id, { length: e.target.value })} />
+                    <Field label="Length of Pcs./Coil (meters)" required>
+                      <input className={inputCls} inputMode="decimal" value={p.length} placeholder="e.g. 100" onChange={(e) => updatePipe(p.id, { length: numericDecimal(e.target.value) })} />
                     </Field>
                   </div>
                   <div className="col-span-2">
-                    <Field label="Total quantity" required>
-                      <input className={inputCls} value={p.totalQty} placeholder="e.g. 5,000.00 meters" onChange={(e) => updatePipe(p.id, { totalQty: e.target.value })} />
+                    <Field label="Total quantity (meters)" required>
+                      <input className={inputCls} inputMode="decimal" value={p.totalQty} placeholder="e.g. 5000.00" onChange={(e) => updatePipe(p.id, { totalQty: numericDecimal(e.target.value) })} />
                     </Field>
                   </div>
                 </div>
