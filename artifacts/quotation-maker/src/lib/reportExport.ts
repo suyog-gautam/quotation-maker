@@ -72,8 +72,8 @@ function detailLines(h: ReportHeader, p: PageData): { label: string; value: stri
     { label: "Pipe Size & pressure:", value: p.pipeLine, bold: true },
     { label: "Test as per:", value: h.testAsPer, bold: false },
     { label: "Batch no:", value: p.pipe.batchNo, bold: false },
-    { label: "Length of Pcs./Coil:", value: p.pipe.length, bold: false },
-    { label: "Total quantity:", value: p.pipe.totalQty, bold: false },
+    { label: "Length of Pcs./Coil:", value: inMeters(p.pipe.length), bold: false },
+    { label: "Total quantity:", value: inMeters(p.pipe.totalQty), bold: false },
     { label: "Visual inspection:", value: h.visualInspection, bold: false },
     { label: "Truck no:", value: h.truckNo, bold: false },
   ];
@@ -85,6 +85,8 @@ function detailLines(h: ReportHeader, p: PageData): { label: string; value: stri
 
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+const inMeters = (value: string) => value.trim() ? `${value.trim()} meters` : "";
 
 export function buildReportHTML(
   h: ReportHeader, pipes: ReportPipe[], sample: boolean, opts: { print: boolean },
