@@ -123,6 +123,10 @@ interface QuotationItem {
   quantity: number;
 }
 
+function itemTotalWeight(item: Pick<QuotationItem, "avgWeight" | "quantity">) {
+  return item.avgWeight * item.quantity;
+}
+
 interface FormState {
   dnLabel: string;
   pn: PNRating | "";
@@ -296,7 +300,9 @@ function buildPrintHTML(
   subTotal: number,
   vat: number,
   totalWithVat: number,
+  includeWeight: boolean,
 ) {
+  const quoteTotalWeight = items.reduce((sum, item) => sum + itemTotalWeight(item), 0);
   const rows = items
     .map(
       (item, i) => {
@@ -308,6 +314,7 @@ function buildPrintHTML(
           <td style="text-align:center;color:#94a3b8">${i + 1}</td>
           <td style="font-weight:600">${item.dnLabel} ${item.pn} PE Pipe</td>
           <td style="text-align:right">${item.quantity.toLocaleString("en-IN")}</td>
+          ${includeWeight ? `<td style="text-align:right">${formatNum(item.avgWeight)}</td><td style="text-align:right">${formatNum(itemTotalWeight(item))}</td>` : ""}
           <td style="text-align:right">${formatNum(rpm)}</td>
           <td style="text-align:right;font-weight:600">${formatNum(amount)}</td>
         </tr>`;
@@ -355,6 +362,7 @@ function buildPrintHTML(
         <th>S.N</th>
         <th>Item Description</th>
         <th>Quantity (m)</th>
+        ${includeWeight ? "<th>Avg Wt (kg/m)</th><th>Total Wt (kg)</th>" : ""}
         <th>Rate/m (Rs.)</th>
         <th>Amount (Rs.)</th>
       </tr>
@@ -363,6 +371,7 @@ function buildPrintHTML(
   </table>
   <div class="clearfix">
     <div class="totals">
+      ${includeWeight ? `<div class="total-row"><span>Total Weight</span><span>${formatNum(quoteTotalWeight)} kg</span></div>` : ""}
       <div class="total-row"><span>Sub Total</span><span>Rs. ${formatNum(subTotal)}</span></div>
       <div class="total-row"><span>VAT @ 13%</span><span>Rs. ${formatNum(vat)}</span></div>
       <div class="grand"><span>Grand Total (incl. VAT)</span><span>Rs. ${formatNum(totalWithVat)}</span></div>
@@ -402,6 +411,7 @@ function exportExcel(
   //   E: Amount (Rs.)     — formula: C{row} * D{row}
   //   F: (blank gap)
   //   G: Avg Wt (kg/m)   — editable, drives Rate/m
+  //   H: Total Wt (kg)   — formula: C{row} * G{row}
 
   const RATE_ROW = 5; // 1-indexed Excel row for rate per kg (row 1=title, 2=address, 3=date, 4=blank, 5=rate)
   const DATA_START_ROW = 8; // 1-indexed first data row (row 6=blank, 7=headers, 8=first item)
@@ -413,7 +423,7 @@ function exportExcel(
     [],
     ["Rate per kg (Rs.)", rateKg],
     [],
-    ["S.N", "Item Description", "Qty (m)", "Rate/m (Rs.)", "Amount (Rs.)", "", "Avg Wt (kg/m)"],
+    ["S.N", "Item Description", "Qty (m)", "Rate/m (Rs.)", "Amount (Rs.)", "", "Avg Wt (kg/m)", "Total Wt (kg)"],
   ];
 
   items.forEach((item, i) => {
@@ -425,6 +435,7 @@ function exportExcel(
       0,           // placeholder — formula set below (Amount)
       null,        // blank gap column
       item.avgWeight,
+      0,           // placeholder — formula set below (Total Wt)
     ]);
   });
 
@@ -432,7 +443,7 @@ function exportExcel(
   const vatRow = subTotalRow + 1;
   const grandRow = vatRow + 1;
 
-  aoa.push(["", "", "", "Sub Total", 0]);
+  aoa.push(["", "", "", "Sub Total", 0, "", "Total Weight (kg)", 0]);
   aoa.push(["", "", "", "VAT (13%)", 0]);
   aoa.push(["", "", "", "Grand Total (incl. VAT)", 0]);
 
@@ -441,24 +452,32 @@ function exportExcel(
   // Set formulas for each item row — include cached `v` so Excel/Sheets shows values immediately
   const ec = XLSX.utils.encode_cell;
   let subTotalVal = 0;
+  const quoteTotalWeight = items.reduce((sum, item) => sum + itemTotalWeight(item), 0);
   items.forEach((item, i) => {
     const r = DATA_START_ROW + i;
     const ratePerM = item.avgWeight * rateKg;
     const amt = item.quantity * ratePerM;
+    const weight = itemTotalWeight(item);
     subTotalVal += amt;
     // Rate/m (col D, index 3) = Avg Wt (G{r}) × Rate/kg ($B$RATE_ROW)
     ws[ec({ r: r - 1, c: 3 })] = { t: "n", f: `G${r}*$B$${RATE_ROW}`, v: ratePerM };
     // Amount (col E, index 4) = Qty (C{r}) × Rate/m (D{r})
     ws[ec({ r: r - 1, c: 4 })] = { t: "n", f: `C${r}*D${r}`, v: amt };
+    // Total Wt (col H, index 7) = Qty (C{r}) × Avg Wt (G{r})
+    ws[ec({ r: r - 1, c: 7 })] = { t: "n", f: `C${r}*G${r}`, v: weight, z: "#,##0.00" };
   });
 
-  // Totals in column E — also include cached values
+  // Financial totals in column E and total weight in column H, with cached values
   if (items.length > 0) {
     const amtRange = `E${DATA_START_ROW}:E${DATA_START_ROW + items.length - 1}`;
+    const weightRange = `H${DATA_START_ROW}:H${DATA_START_ROW + items.length - 1}`;
     const vatVal = subTotalVal * 0.13;
-    ws[ec({ r: subTotalRow - 1, c: 4 })] = { t: "n", f: `SUM(${amtRange})`,              v: subTotalVal };
-    ws[ec({ r: vatRow - 1,      c: 4 })] = { t: "n", f: `E${subTotalRow}*0.13`,           v: vatVal };
-    ws[ec({ r: grandRow - 1,    c: 4 })] = { t: "n", f: `E${subTotalRow}+E${vatRow}`,     v: subTotalVal + vatVal };
+    ws[ec({ r: subTotalRow - 1, c: 4 })] = { t: "n", f: `SUM(${amtRange})`, v: subTotalVal };
+    ws[ec({ r: subTotalRow - 1, c: 7 })] = {
+      t: "n", f: `SUM(${weightRange})`, v: quoteTotalWeight, z: "#,##0.00",
+    };
+    ws[ec({ r: vatRow - 1, c: 4 })] = { t: "n", f: `E${subTotalRow}*0.13`, v: vatVal };
+    ws[ec({ r: grandRow - 1, c: 4 })] = { t: "n", f: `E${subTotalRow}+E${vatRow}`, v: subTotalVal + vatVal };
   }
 
   // Column widths
@@ -470,12 +489,13 @@ function exportExcel(
     { wch: 17 }, // E: Amount
     { wch: 4 },  // F: gap
     { wch: 14 }, // G: Avg Wt
+    { wch: 16 }, // H: Total Wt
   ];
 
-  // Set sheet range (cols A–G = indices 0–6)
+  // Set sheet range (cols A–H = indices 0–7)
   ws["!ref"] = XLSX.utils.encode_range({
     s: { r: 0, c: 0 },
-    e: { r: grandRow, c: 6 },
+    e: { r: grandRow, c: 7 },
   });
 
   XLSX.utils.book_append_sheet(wb, ws, "Quotation");
@@ -502,6 +522,7 @@ export default function QuotationPage() {
   const [showFormSizeDrop, setShowFormSizeDrop] = useState(false);
   const [showFormPNDrop, setShowFormPNDrop] = useState(false);
   const [showQuotation, setShowQuotation] = useState(false);
+  const [includeWeightInPreview, setIncludeWeightInPreview] = useState(false);
   const [showDownloadMenu, setShowDownloadMenu] = useState(false);
 
   // Row inline edit state (covers size + PN + qty together)
@@ -582,6 +603,7 @@ export default function QuotationPage() {
     if (!rateKgValid) return sum;
     return sum + item.quantity * item.avgWeight * rateKg;
   }, 0);
+  const quoteTotalWeight = items.reduce((sum, item) => sum + itemTotalWeight(item), 0);
   const vat = subTotal * VAT_RATE;
   const totalWithVat = subTotal + vat;
 
@@ -638,7 +660,7 @@ export default function QuotationPage() {
       toast({ title: "Add items and set rate per kg first", variant: "destructive" });
       return;
     }
-    const html = buildPrintHTML(header, items, rateKg, subTotal, vat, totalWithVat);
+    const html = buildPrintHTML(header, items, rateKg, subTotal, vat, totalWithVat, includeWeightInPreview);
     const win = window.open("", "_blank");
     if (!win) { toast({ title: "Pop-up blocked — allow pop-ups and try again", variant: "destructive" }); return; }
     win.document.write(html);
@@ -931,7 +953,8 @@ export default function QuotationPage() {
                     <th className="text-left text-xs font-semibold text-slate-400 pb-3 pr-2 w-6">#</th>
                     <th className="text-left text-xs font-semibold text-slate-400 pb-3 pr-2">Size</th>
                     <th className="text-left text-xs font-semibold text-slate-400 pb-3 pr-2">PN</th>
-                    <th className="text-right text-xs font-semibold text-slate-400 pb-3 pr-2">Avg Wt</th>
+                    <th className="text-right text-xs font-semibold text-slate-400 pb-3 pr-2">Avg Wt (kg/m)</th>
+                    <th className="text-right text-xs font-semibold text-slate-400 pb-3 pr-2">Total Wt (kg)</th>
                     <th className="text-right text-xs font-semibold text-slate-400 pb-3 pr-2">Qty (m)</th>
                     <th className="text-right text-xs font-semibold text-slate-400 pb-3 pr-2">Rate/m (Rs.)</th>
                     <th className="text-right text-xs font-semibold text-slate-400 pb-3">Amount (Rs.)</th>
@@ -949,6 +972,10 @@ export default function QuotationPage() {
                       const editPNs = rowEdit.selectedDnLabel
                         ? getAvailablePNs(rowEdit.selectedDnLabel)
                         : [];
+                      const editAvgWeight = rowEdit.selectedDnLabel && rowEdit.selectedPn
+                        ? getAvgWeight(rowEdit.selectedDnLabel, rowEdit.selectedPn as PNRating)
+                        : undefined;
+                      const editQuantity = Number(rowEdit.quantityVal);
 
                       return (
                         <tr key={item.id} className="border-b border-blue-100 bg-blue-50">
@@ -982,8 +1009,11 @@ export default function QuotationPage() {
                             />
                           </td>
                           <td className="py-2 pr-2 text-right text-slate-400 text-xs">
-                            {rowEdit.selectedDnLabel && rowEdit.selectedPn
-                              ? getAvgWeight(rowEdit.selectedDnLabel, rowEdit.selectedPn as PNRating)
+                            {editAvgWeight ?? "—"}
+                          </td>
+                          <td className="py-2 pr-2 text-right text-slate-400 text-xs">
+                            {editAvgWeight && Number.isFinite(editQuantity) && editQuantity > 0
+                              ? formatNum(editAvgWeight * editQuantity)
                               : "—"}
                           </td>
                           <td className="py-2 pr-2">
@@ -1053,6 +1083,7 @@ export default function QuotationPage() {
                         <td className="py-3 pr-2 font-medium text-slate-800">{item.dnLabel}</td>
                         <td className="py-3 pr-2 text-slate-600 text-xs">{item.pn}</td>
                         <td className="py-3 pr-2 text-right text-slate-500 text-xs">{item.avgWeight}</td>
+                        <td className="py-3 pr-2 text-right text-slate-600 text-xs">{formatNum(itemTotalWeight(item))}</td>
                         <td className="py-3 pr-2 text-right">{formatNum(item.quantity, 0)}</td>
                         <td className="py-3 pr-2 text-right text-slate-600">
                           {rateKgValid ? formatNum(rpm) : <span className="text-slate-300">—</span>}
@@ -1094,21 +1125,29 @@ export default function QuotationPage() {
             </div>
 
             {/* Totals */}
-            {rateKgValid && (
+            {items.length > 0 && (
               <div className="mt-6 flex justify-end">
                 <div className="w-full max-w-xs space-y-2">
                   <div className="flex justify-between text-sm text-slate-600">
-                    <span>Sub Total</span>
-                    <span className="font-medium">Rs. {formatNum(subTotal)}</span>
+                    <span>Total Weight</span>
+                    <span className="font-medium">{formatNum(quoteTotalWeight)} kg</span>
                   </div>
-                  <div className="flex justify-between text-sm text-slate-600">
-                    <span>VAT (13%)</span>
-                    <span className="font-medium">Rs. {formatNum(vat)}</span>
-                  </div>
-                  <div className="flex justify-between text-base font-bold text-slate-900 border-t border-slate-200 pt-2">
-                    <span>Grand Total (incl. VAT)</span>
-                    <span>Rs. {formatNum(totalWithVat)}</span>
-                  </div>
+                  {rateKgValid && (
+                    <>
+                      <div className="flex justify-between text-sm text-slate-600">
+                        <span>Sub Total</span>
+                        <span className="font-medium">Rs. {formatNum(subTotal)}</span>
+                      </div>
+                      <div className="flex justify-between text-sm text-slate-600">
+                        <span>VAT (13%)</span>
+                        <span className="font-medium">Rs. {formatNum(vat)}</span>
+                      </div>
+                      <div className="flex justify-between text-base font-bold text-slate-900 border-t border-slate-200 pt-2">
+                        <span>Grand Total (incl. VAT)</span>
+                        <span>Rs. {formatNum(totalWithVat)}</span>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             )}
@@ -1189,8 +1228,26 @@ export default function QuotationPage() {
         <div className="fixed inset-0 z-50 bg-black/50 flex items-start justify-center py-8 px-4 overflow-y-auto">
           <div className="bg-white w-full max-w-4xl rounded-2xl shadow-2xl">
             {/* Modal toolbar */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
+            <div className="flex items-center justify-between flex-wrap gap-3 px-6 py-4 border-b border-slate-200">
               <h2 className="font-semibold text-slate-800">Quotation Preview</h2>
+              <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg" role="group" aria-label="Preview weight display">
+                <button
+                  type="button"
+                  aria-pressed={!includeWeightInPreview}
+                  onClick={() => setIncludeWeightInPreview(false)}
+                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${!includeWeightInPreview ? "bg-white text-slate-800 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+                >
+                  Quotation only
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={includeWeightInPreview}
+                  onClick={() => setIncludeWeightInPreview(true)}
+                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${includeWeightInPreview ? "bg-white text-slate-800 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+                >
+                  With weight
+                </button>
+              </div>
               <div className="flex gap-2">
                 <button
                   onClick={handlePrintPDF}
@@ -1228,6 +1285,12 @@ export default function QuotationPage() {
                       <th className="text-center py-3 px-3 font-semibold text-xs border border-blue-800 w-10">S.N</th>
                       <th className="text-left py-3 px-4 font-semibold text-xs border border-blue-800">Item Description</th>
                       <th className="text-right py-3 px-3 font-semibold text-xs border border-blue-800">Quantity (m)</th>
+                      {includeWeightInPreview && (
+                        <>
+                          <th className="text-right py-3 px-3 font-semibold text-xs border border-blue-800">Avg Wt (kg/m)</th>
+                          <th className="text-right py-3 px-3 font-semibold text-xs border border-blue-800">Total Wt (kg)</th>
+                        </>
+                      )}
                       <th className="text-right py-3 px-3 font-semibold text-xs border border-blue-800">Rate/m (Rs.)</th>
                       <th className="text-right py-3 px-3 font-semibold text-xs border border-blue-800">Amount (Rs.)</th>
                     </tr>
@@ -1243,6 +1306,12 @@ export default function QuotationPage() {
                             {item.dnLabel} {item.pn} PE Pipe
                           </td>
                           <td className="text-right py-3 px-3 border border-slate-200 text-slate-700">{formatNum(item.quantity, 0)}</td>
+                          {includeWeightInPreview && (
+                            <>
+                              <td className="text-right py-3 px-3 border border-slate-200 text-slate-700">{formatNum(item.avgWeight)}</td>
+                              <td className="text-right py-3 px-3 border border-slate-200 text-slate-700">{formatNum(itemTotalWeight(item))}</td>
+                            </>
+                          )}
                           <td className="text-right py-3 px-3 border border-slate-200 text-slate-700">{formatNum(rpm)}</td>
                           <td className="text-right py-3 px-3 border border-slate-200 font-semibold text-slate-800">{formatNum(amount)}</td>
                         </tr>
@@ -1254,6 +1323,12 @@ export default function QuotationPage() {
 
               <div className="flex justify-end mb-8">
                 <div className="w-72 border border-slate-200 rounded-lg overflow-hidden text-sm">
+                  {includeWeightInPreview && (
+                    <div className="flex justify-between px-4 py-3 bg-blue-50 border-b border-slate-200">
+                      <span className="font-medium text-slate-700">Total Weight</span>
+                      <span className="font-semibold text-slate-800">{formatNum(quoteTotalWeight)} kg</span>
+                    </div>
+                  )}
                   <div className="flex justify-between px-4 py-3 bg-slate-50 border-b border-slate-200">
                     <span className="text-slate-600">Sub Total</span>
                     <span className="font-medium text-slate-800">Rs. {formatNum(subTotal)}</span>
