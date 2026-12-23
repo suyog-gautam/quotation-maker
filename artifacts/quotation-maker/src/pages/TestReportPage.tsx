@@ -4,6 +4,7 @@ import {
   ClipboardCheck, Plus, Trash2, Copy, FileDown, Printer, FlaskConical, RefreshCw, AlertTriangle,
 } from "lucide-react";
 import { PIPE_DATA } from "@/data/pipeData";
+import { SavedWorkControls } from "@/components/SavedWorkControls";
 import {
   EMPTY_OBSERVED, STANDARD, nsPNsForSize, pnNumber, requirementsFor, sampleObserved, buildRows,
   type Observed, type Status,
@@ -32,6 +33,38 @@ const newPipe = (): ReportPipe => ({
   id: newId(), dnMm: null, pn: null, batchNo: "", length: "", totalQty: "",
   observed: { ...EMPTY_OBSERVED },
 });
+
+interface SavedTestReportData {
+  header: ReportHeader;
+  pipes: ReportPipe[];
+  sample: boolean;
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isSavedTestReportData(value: unknown): value is SavedTestReportData {
+  if (!isObject(value) || !isObject(value.header) || !Array.isArray(value.pipes) || typeof value.sample !== "boolean") return false;
+  const headerFields: (keyof ReportHeader)[] = [
+    "title", "date", "issuedTo", "delivery", "testAsPer", "visualInspection", "truckNo", "contractId", "labName",
+  ];
+  if (!headerFields.every((field) => typeof value.header[field] === "string")) return false;
+
+  return value.pipes.every((pipe) => {
+    if (!isObject(pipe) || !isObject(pipe.observed)) return false;
+    const observed = pipe.observed;
+    return typeof pipe.id === "string" &&
+      (pipe.dnMm === null || (typeof pipe.dnMm === "number" && Number.isFinite(pipe.dnMm))) &&
+      (pipe.pn === null || (typeof pipe.pn === "number" && Number.isFinite(pipe.pn))) &&
+      typeof pipe.batchNo === "string" &&
+      typeof pipe.length === "string" &&
+      typeof pipe.totalQty === "string" &&
+      ["odMin", "odMax", "wallMin", "wallMax", "reversion", "carbonBlack", "mfr"].every((field) => typeof observed[field] === "string") &&
+      (observed.dispersion === "" || observed.dispersion === "Satisfactory" || observed.dispersion === "Not satisfactory") &&
+      (observed.creep === "" || observed.creep === "Did not burst during testing" || observed.creep === "Burst during testing");
+  });
+}
 
 /** Sizes from the price list that NS 40 covers. */
 const SIZES = PIPE_DATA.filter((p) => nsPNsForSize(p.dnMm).length > 0);
@@ -190,6 +223,12 @@ export default function TestReportPage() {
     }
   };
 
+  const loadTestReport = (saved: SavedTestReportData) => {
+    setHeader(saved.header);
+    setPipes(saved.pipes);
+    setSample(saved.sample);
+  };
+
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="bg-blue-900 text-white shadow-lg">
@@ -228,7 +267,17 @@ export default function TestReportPage() {
 
           {/* Report details */}
           <section className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
-            <h2 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Report details</h2>
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <h2 className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Report details</h2>
+              <SavedWorkControls<SavedTestReportData>
+                kind="test-report"
+                title={header.title}
+                summary={`${sample ? "Sample" : "Real"} report · ${pipes.length} pipe${pipes.length === 1 ? "" : "s"}`}
+                data={{ header, pipes, sample }}
+                isData={isSavedTestReportData}
+                onLoad={loadTestReport}
+              />
+            </div>
             <Field label="Heading">
               <input className={inputCls} value={header.title} onChange={setH("title")} />
             </Field>
