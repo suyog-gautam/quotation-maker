@@ -9,6 +9,7 @@ import {
   PIPE_DATA, PIPE_SIZES, PN_RATINGS, getAvgWeight,
   getAvailablePNs, type PNRating,
 } from "@/data/pipeData";
+import { SavedWorkControls } from "@/components/SavedWorkControls";
 import { useToast } from "@/hooks/use-toast";
 
 // ─── Bikram Sambat helpers ─────────────────────────────────────────────────────
@@ -148,6 +149,33 @@ interface QuotationHeader {
   title: string;
   address: string;
   date: string;
+}
+
+interface SavedQuotationData {
+  header: QuotationHeader;
+  items: QuotationItem[];
+  globalRatePerKg: string;
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isSavedQuotationData(value: unknown): value is SavedQuotationData {
+  if (!isObject(value) || !isObject(value.header) || !Array.isArray(value.items)) return false;
+  const { header } = value;
+  return typeof header.title === "string" &&
+    typeof header.address === "string" &&
+    typeof header.date === "string" &&
+    typeof value.globalRatePerKg === "string" &&
+    value.items.every((item) =>
+      isObject(item) &&
+      typeof item.id === "string" &&
+      typeof item.dnLabel === "string" &&
+      PN_RATINGS.some((pn) => pn === item.pn) &&
+      typeof item.avgWeight === "number" && Number.isFinite(item.avgWeight) &&
+      typeof item.quantity === "number" && Number.isFinite(item.quantity)
+    );
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -673,6 +701,21 @@ export default function QuotationPage() {
     exportExcel(header, items, rateKg || 0);
   };
 
+  const loadQuotation = (saved: SavedQuotationData) => {
+    setHeader(saved.header);
+    setItems(saved.items);
+    setGlobalRatePerKg(saved.globalRatePerKg);
+    setForm({ dnLabel: "", pn: "", quantity: "", sizeSearch: "" });
+    setRowEdit(null);
+    setShowQuotation(false);
+  };
+
+  const quotationSaveSummary = [
+    `Total weight: ${formatNum(quoteTotalWeight)} kg`,
+    `Rate/kg: ${rateKgValid ? `Rs. ${formatNum(rateKg)}` : "not set"}`,
+    `Total amount: ${rateKgValid ? `Rs. ${formatNum(totalWithVat)} (incl. VAT)` : "not calculated"}`,
+  ].join(" · ");
+
   const headerFieldLabel: Record<keyof QuotationHeader, string> = {
     title: "Title",
     address: "Address",
@@ -697,10 +740,20 @@ export default function QuotationPage() {
 
         {/* ── Quotation Header Editor ── */}
         <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
-          <h2 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-4 flex items-center gap-2">
-            <Pencil className="w-3.5 h-3.5" />
-            Quotation Header Details
-          </h2>
+          <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
+            <h2 className="text-xs font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-2">
+              <Pencil className="w-3.5 h-3.5" />
+              Quotation Header Details
+            </h2>
+            <SavedWorkControls<SavedQuotationData>
+              kind="quotation"
+              title={header.title}
+              summary={quotationSaveSummary}
+              data={{ header, items, globalRatePerKg }}
+              isData={isSavedQuotationData}
+              onLoad={loadQuotation}
+            />
+          </div>
           <div className="space-y-3">
 
             {/* Title — full width */}
