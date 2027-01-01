@@ -1,0 +1,570 @@
+#root:has(.quote-app) > nav {
+  background: #222731;
+  padding: 6px 0;
+}
+#root:has(.quote-app) > nav a {
+  border-radius: 8px;
+  padding: 8px 15px;
+  color: #e5e7ec;
+}
+#root:has(.quote-app) > nav a.bg-white {
+  background: #fff;
+  color: #a71b29;
+}
+#root:has(.quote-app) > nav a:hover {
+  background: #454a53;
+  color: white;
+}
+.quote-app {
+  --line: #dfe3e8;
+  --ink: #202632;
+  --muted: #596576;
+  --red: #bf1d31;
+  min-height: 100vh;
+  background: #f5f6f8;
+  color: var(--ink);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.quote-app main {
+  max-width: 1152px;
+  margin: auto;
+  padding: 34px 16px 90px;
+}
+.quote-app button:not(:disabled),
+.quote-app summary {
+  cursor: pointer;
+}
+.quote-app button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+.quote-app summary {
+  list-style: none;
+}
+.quote-app summary::-webkit-details-marker {
+  display: none;
+}
+.quote-app h1 {
+  font-size: 32px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+.quote-app h2 {
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+.quote-app h3 {
+  font-size: 15px;
+  font-weight: 650;
+}
+.q-brand {
+  color: var(--red);
+  font-size: 11px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.q-top,
+.q-actions,
+.q-btn,
+.q-icon,
+.q-info summary,
+.q-download button,
+.q-tools,
+.q-live {
+  display: flex;
+  align-items: center;
+}
+.q-top {
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 26px;
+}
+.q-actions,
+.q-actions > div:first-child {
+  gap: 8px;
+}
+.q-btn,
+.q-actions > div:first-child > button {
+  font-size: 14px;
+  line-height: 1;
+  gap: 7px;
+  border: 1px solid #d5dae0;
+  background: white;
+  border-radius: 9px;
+  min-height: 42px;
+  padding: 0 14px;
+  justify-content: center;
+  color: #303946;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.q-btn svg,
+.q-icon svg,
+.q-download svg {
+  width: 16px;
+  height: 16px;
+}
+.q-btn:hover,
+.q-actions > div:first-child > button:hover,
+.q-download button:hover,
+.q-icon:hover {
+  background: #f5f6f8;
+  color: #a71323;
+}
+.q-btn.primary {
+  background: #bd1c30;
+  border-color: #bd1c30;
+  color: white;
+}
+.q-btn.primary:hover:not(:disabled) {
+  background: #a11627;
+}
+.q-download {
+  position: relative;
+}
+.q-download > div,
+.q-sizes {
+  position: absolute;
+  z-index: 20;
+  background: white;
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 22px #1723331c;
+  border-radius: 10px;
+  padding: 5px;
+  top: calc(100% + 6px);
+  right: 0;
+}
+.q-download button,
+.q-sizes button,
+.q-sizes p {
+  gap: 8px;
+  padding: 11px;
+  border-radius: 6px;
+  white-space: nowrap;
+  width: 100%;
+  text-align: left;
+}
+.q-panel {
+  padding: 22px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 2px 4px #20232c04;
+  min-width: 0;
+}
+.q-info {
+  padding: 0;
+  margin-bottom: 18px;
+}
+.q-info summary {
+  gap: 10px;
+  padding: 17px 22px;
+}
+.q-info summary svg {
+  width: 18px;
+  color: var(--muted);
+}
+.q-info summary span,
+.q-info summary small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.q-info summary small {
+  margin-left: auto;
+}
+.q-info[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.q-meta,
+.q-parties section {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.q-meta {
+  padding: 20px;
+  border-top: 1px solid var(--line);
+}
+.q-parties,
+.q-fields,
+.q-entry-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  align-items: end;
+}
+.q-parties {
+  grid-template-columns: repeat(auto-fit, minmax(min(350px, 100%), 1fr));
+  align-items: start;
+}
+.q-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 285px;
+  gap: 18px;
+  align-items: start;
+}
+.q-add {
+  margin-bottom: 18px;
+}
+.q-add h2,
+.q-workspace aside h2 {
+  margin-bottom: 16px;
+}
+.q-entry-fields {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+}
+.q-field {
+  display: grid;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #404c5d;
+  min-width: 0;
+}
+.q-field > input,
+.q-field > select,
+.q-field > textarea {
+  background: white;
+  border: 1px solid #cfd6de;
+  padding: 10px 12px;
+  min-height: 42px;
+  font-size: 14px;
+  line-height: 20px;
+  border-radius: 9px;
+  font-weight: 400;
+  color: var(--ink);
+  width: 100%;
+  min-width: 0;
+}
+.q-field > select:disabled {
+  background: #f7f8fa;
+  color: #768091;
+}
+.q-field > :is(input, select, textarea):focus {
+  outline: 3px solid #bf1d3114;
+  border-color: var(--red);
+}
+.q-sizes {
+  left: 0;
+  max-height: 220px;
+  overflow: auto;
+}
+.q-sizes button:hover,
+.q-sizes button:focus {
+  background: #fff1f2;
+}
+.q-live {
+  margin-top: 14px;
+  gap: 8px 20px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 13px;
+}
+.q-live b {
+  color: var(--ink);
+}
+.q-count {
+  background: #eff1f5;
+  border-radius: 7px;
+  font-size: 12px;
+  padding: 2px 7px;
+}
+.q-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 38px 16px;
+  margin-top: 16px;
+  border: 1px dashed #d5dbe3;
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.q-empty svg {
+  color: var(--red);
+  width: 42px;
+  height: 42px;
+  padding: 10px;
+  background: #fff1f2;
+  border-radius: 12px;
+  margin-bottom: 6px;
+}
+.q-empty strong {
+  color: var(--ink);
+  font-size: 15px;
+}
+.q-table {
+  margin: 16px -12px 0;
+}
+.q-row {
+  display: grid;
+  align-items: center;
+  text-align: right;
+  grid-template-columns: 1.45fr 1fr 0.9fr 0.9fr 1.25fr 102px;
+  gap: 8px;
+  font-size: 13px;
+  padding: 13px 10px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.q-row > :first-child {
+  text-align: left;
+}
+.q-row small {
+  display: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+.q-row > :first-child small {
+  display: block;
+}
+.q-head {
+  font-size: 12px;
+  color: var(--muted);
+  background: #f6f7f9;
+  font-weight: 600;
+  padding-block: 10px;
+}
+.q-over {
+  box-shadow: inset 0 2px var(--red);
+  background: #fff5f6;
+}
+.q-tools {
+  justify-content: end;
+}
+.q-icon {
+  justify-content: center;
+  color: #647083;
+  width: 34px;
+  height: 36px;
+  border-radius: 8px;
+}
+.q-edit {
+  padding: 14px 8px;
+  background: #fff6f7;
+}
+.q-workspace aside {
+  position: sticky;
+  top: 12px;
+}
+.q-workspace dl {
+  border-top: 1px solid var(--line);
+  margin: 22px 0;
+  padding-top: 18px;
+  display: grid;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.q-workspace dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.q-workspace dd {
+  color: var(--ink);
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.q-total {
+  background: var(--ink);
+  color: #e1e5eb;
+  font-size: 13px;
+  padding: 18px 22px;
+  margin: 0 -23px -23px;
+  border-radius: 0 0 16px 16px;
+}
+.q-total strong {
+  display: block;
+  font-size: 22px;
+  color: white;
+  margin-top: 3px;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1020px) {
+  .q-workspace {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .q-workspace > * {
+    width: 100%;
+  }
+  .q-workspace aside {
+    position: static;
+    display: grid;
+    grid-template-columns: 1fr 1.1fr 1fr;
+    align-items: center;
+    gap: 20px;
+  }
+  .q-workspace aside h2 {
+    display: none;
+  }
+  .q-workspace dl,
+  .q-total {
+    margin: 0;
+    border: 0;
+    padding: 0;
+    gap: 4px;
+  }
+  .q-total {
+    background: transparent;
+    color: var(--muted);
+    text-align: right;
+  }
+  .q-total strong {
+    color: var(--ink);
+  }
+  .q-workspace aside p {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 760px) {
+  .quote-app main {
+    padding: 22px 12px calc(100px + env(safe-area-inset-bottom));
+  }
+  .quote-app h1 {
+    font-size: 27px;
+  }
+  .q-top {
+    margin-bottom: 18px;
+  }
+  .q-actions {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 40;
+    padding: 10px 8px calc(10px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: white;
+    justify-content: center;
+  }
+  .q-actions,
+  .q-actions > div:first-child {
+    gap: 5px;
+  }
+  .q-actions > div:first-child > button,
+  .q-actions .q-btn {
+    font-size: 13px;
+    padding: 0 10px;
+    min-height: 44px;
+    gap: 4px;
+  }
+  .q-download summary span,
+  .q-download summary svg:last-child {
+    display: none;
+  }
+  .q-download > div {
+    top: auto;
+    bottom: calc(100% + 8px);
+    right: -46px;
+  }
+  .q-panel {
+    padding: 15px;
+  }
+  .q-info {
+    padding: 0;
+  }
+  .q-info summary {
+    padding: 13px;
+    gap: 7px;
+  }
+  .q-info summary span {
+    display: none;
+  }
+  .q-meta {
+    padding: 14px;
+  }
+  .q-workspace,
+  .q-meta {
+    gap: 12px;
+  }
+  .q-info,
+  .q-add {
+    margin-bottom: 12px;
+  }
+  .q-workspace aside {
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .q-workspace dl {
+    grid-column: 1/-1;
+    border-top: 1px solid var(--line);
+    padding-top: 10px;
+  }
+  .q-total strong {
+    font-size: 17px;
+  }
+  .q-fields {
+    grid-template-columns: 1fr;
+  }
+  .q-entry-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .q-field > input,
+  .q-field > select,
+  .q-field > textarea {
+    font-size: 16px;
+    padding: 10px 8px;
+    min-height: 44px;
+  }
+  .q-entry-fields .q-btn {
+    min-height: 44px;
+    padding: 0 8px;
+  }
+  .q-table {
+    margin: 12px 0 0;
+  }
+  .q-row {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    text-align: left;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    margin-top: 10px;
+    font-size: 14px;
+  }
+  .q-head {
+    display: none;
+  }
+  .q-row small {
+    display: block;
+  }
+  .q-tools {
+    grid-area: 1/2;
+  }
+  .q-icon {
+    width: 39px;
+    height: 42px;
+  }
+  .q-row > :nth-child(4),
+  .q-row > :nth-child(5) {
+    grid-row: 3;
+  }
+  .q-edit {
+    padding-inline: 0;
+  }
+}
+@media (max-width: 360px) {
+  .q-actions > div:first-child > button svg,
+  .q-actions .primary svg {
+    display: none;
+  }
+  .q-entry-fields {
+    grid-template-columns: 1fr;
+  }
+  .q-info summary > svg:first-child {
+    display: none;
+  }
+}

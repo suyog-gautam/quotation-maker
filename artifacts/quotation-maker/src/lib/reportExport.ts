@@ -1,8 +1,28 @@
 import {
-  AlignmentType, BorderStyle, Document, LevelFormat, Packer, PageBreak, Paragraph,
-  Table, TableCell, TableRow, TextRun, VerticalAlign, VerticalMergeType, WidthType,
+  AlignmentType,
+  BorderStyle,
+  Document,
+  Packer,
+  Paragraph,
+  ImageRun,
+  HorizontalPositionRelativeFrom,
+  VerticalPositionRelativeFrom,
+  TextWrappingType,
+  ShadingType,
+  Table,
+  TableCell,
+  TableRow,
+  TextRun,
+  VerticalAlign,
+  VerticalMergeType,
+  WidthType,
 } from "docx";
-import { buildRows, requirementsFor, type Observed, type ReportRow } from "@/data/ns40";
+import {
+  buildRows,
+  requirementsFor,
+  type Observed,
+  type ReportRow,
+} from "@/data/ns40";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -29,14 +49,21 @@ export interface ReportPipe {
 }
 
 export const WATERMARK = "SAMPLE";
-const WM_ALPHA = 0.16;
+const letterhead = new URL(
+  import.meta.env.BASE_URL + "ashirwad-letterhead.jpeg",
+  document.baseURI,
+).href;
+const SIGNATURE_MM = 30;
 
 // Page geometry – A4 with room for the Ashirwad letterhead (logo band on top,
 // address band at the bottom). Same values as Test_Report_Lamjung.docx.
 export const PAGE = {
-  topMm: 56, bottomMm: 40, sideMm: 21,
+  topMm: 56,
+  bottomMm: 40,
+  sideMm: 21,
   twips: { top: 3175, bottom: 2268, side: 1191, header: 283, footer: 283 },
-  widthTwips: 11906, heightTwips: 16838,
+  widthTwips: 11906,
+  heightTwips: 16838,
 };
 
 export interface PageData {
@@ -65,39 +92,61 @@ export function displayTitle(h: ReportHeader, sample: boolean) {
   return sample && !/^sample\b/i.test(t) ? `Sample ${t}` : t;
 }
 
-function detailLines(h: ReportHeader, p: PageData): { label: string; value: string; bold: boolean }[] {
+function detailLines(
+  h: ReportHeader,
+  p: PageData,
+): { label: string; value: string; bold: boolean }[] {
   const lines = [
     { label: "Issued to:", value: h.issuedTo, bold: true },
     { label: "Delivery:", value: h.delivery, bold: true },
     { label: "Pipe Size & pressure:", value: p.pipeLine, bold: true },
     { label: "Test as per:", value: h.testAsPer, bold: false },
     { label: "Batch no:", value: p.pipe.batchNo, bold: false },
-    { label: "Length of Pcs./Coil:", value: inMeters(p.pipe.length), bold: false },
+    {
+      label: "Length of Pcs./Coil:",
+      value: inMeters(p.pipe.length),
+      bold: false,
+    },
     { label: "Total quantity:", value: inMeters(p.pipe.totalQty), bold: false },
     { label: "Visual inspection:", value: h.visualInspection, bold: false },
     { label: "Truck no:", value: h.truckNo, bold: false },
   ];
-  if (h.contractId.trim()) lines.push({ label: "Contract ID:", value: h.contractId, bold: false });
+  if (h.contractId.trim())
+    lines.push({ label: "Contract ID:", value: h.contractId, bold: false });
   return lines;
 }
 
 // ─── HTML (preview + PDF via print) ──────────────────────────────────────────
 
 const esc = (s: string) =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 
-const inMeters = (value: string) => value.trim() ? `${value.trim()} meters` : "";
+const inMeters = (value: string) =>
+  value.trim() ? `${value.trim()} meters` : "";
 
 export function buildReportHTML(
-  h: ReportHeader, pipes: ReportPipe[], sample: boolean, opts: { print: boolean },
+  h: ReportHeader,
+  pipes: ReportPipe[],
+  sample: boolean,
+  opts: { print: boolean; includeLetterhead: boolean },
 ) {
   const pages = pagesFor(pipes);
   const title = esc(displayTitle(h, sample));
-  const body = pages.map((p, i) => {
-    const lines = detailLines(h, p).map((l) =>
-      `<li class="${l.bold ? "b" : ""}"><span class="lbl">${esc(l.label)}</span><span>${esc(l.value)}</span></li>`,
-    ).join("");
-    const rows = p.rows.map((r, j) => `
+  const body = pages
+    .map((p) => {
+      const lines = detailLines(h, p)
+        .map(
+          (l) =>
+            `<li class="${l.bold ? "b" : ""}"><span class="lbl">${esc(l.label)}</span><span>${esc(l.value)}</span></li>`,
+        )
+        .join("");
+      const rows = p.rows
+        .map(
+          (r, j) => `
       <tr>
         <td class="c">${r.sn}</td>
         <td>${esc(r.characteristic)}</td>
@@ -105,155 +154,326 @@ export function buildReportHTML(
         <td class="c">${esc(r.required)}</td>
         <td class="c">${esc(r.observed)}</td>
         <td class="c ${r.status === "Not OK" ? "bad" : ""}">${esc(r.status)}</td>
-      </tr>`).join("");
-    return `
-    <section class="page${i < pages.length - 1 ? " brk" : ""}">
+      </tr>`,
+        )
+        .join("");
+      return `
+    <section class="page">
+      ${opts.includeLetterhead ? `<img class="letterhead" alt="Ashirwad Pipe Industries" src="${esc(letterhead)}">` : ""}
+      <div class="content">
       ${sample ? `<div class="wm">${WATERMARK}</div>` : ""}
-      <h1>${title}</h1>
-      <p class="date">Date: ${esc(h.date)}</p>
+      <div class="results">
+      <header><h1>${title}</h1><span>Date: ${esc(h.date)}</span></header>
       <ul>${lines}</ul>
       <table>
         <colgroup><col style="width:7%"><col style="width:25%"><col style="width:12%"><col style="width:23%"><col style="width:21%"><col style="width:12%"></colgroup>
-        <thead><tr><th>S.NO.</th><th>Characteristics</th><th>Test method</th><th>Required value</th><th>Observed value</th><th>status</th></tr></thead>
+        <thead><tr><th>S.N.</th><th>Characteristics</th><th>Test method</th><th>Required value</th><th>Observed value</th><th>Status</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
+      </div>
       <p class="lab">${esc(h.labName)}</p>
+      </div>
     </section>`;
-  }).join("");
+    })
+    .join("");
 
-  const screen = !opts.print;
   return `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title>
   <style>
-    @page{size:A4;margin:${PAGE.topMm}mm ${PAGE.sideMm}mm ${PAGE.bottomMm}mm ${PAGE.sideMm}mm}
+    @page{size:A4 portrait;margin:0}
     *{box-sizing:border-box}
-    body{margin:0;font-family:Calibri,Carlito,"Segoe UI",Arial,sans-serif;font-size:11pt;color:#000;${screen ? "background:#e2e8f0;padding:16px" : ""}}
-    .page{position:relative;${screen ? `width:210mm;min-height:297mm;margin:0 auto 16px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2);padding:${PAGE.topMm}mm ${PAGE.sideMm}mm ${PAGE.bottomMm}mm` : ""}}
-    .brk{break-after:page;page-break-after:always}
-    h1{text-align:center;font-size:14pt;margin:0 0 4pt}
-    .date{text-align:right;margin:14pt 0 14pt}
-    ul{margin:0 0 14pt;padding-left:36pt}
-    li{margin:0 0 1pt}
-    li .lbl{display:inline-block;min-width:145pt}
-    li.b{font-weight:700}
-    table{width:100%;border-collapse:collapse;font-size:10.5pt;page-break-inside:avoid}
-    th,td{border:1px solid #000;padding:2pt 4pt;vertical-align:top}
-    th{font-weight:400;text-align:left}
+    html{color-scheme:only light;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+    body{margin:0;background:#e6e8ec;font:11pt/1.25 Calibri,Carlito,"Segoe UI",Arial,sans-serif;color:#202632}
+    .page{position:relative;width:210mm;height:296.9mm;overflow:hidden;background:white;break-after:page}
+    .page:last-child{break-after:auto}
+    .letterhead{position:absolute;inset:0;width:100%;height:100%}
+    .content{position:absolute;inset:${PAGE.topMm}mm ${PAGE.sideMm}mm ${PAGE.bottomMm}mm;overflow-wrap:anywhere}
+    .results{transform-origin:top center}
+    h1{font-size:15pt;text-align:center;margin:0 0 5mm}
+    header span{display:block;text-align:right;font-size:10pt}
+    ul{margin:4mm 0;padding:0}
+    li{display:grid;grid-template-columns:47mm 1fr;padding:0.45mm 0}
+    .lbl{color:#485263}
+    .b{font-weight:700}
+    table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10pt}
+    th,td{border:1px solid #9aa5b2;padding:3pt;vertical-align:middle}
+    th{font-size:9pt;background:#edf0f4;text-align:center}
     td.c{text-align:center}
-    td.m{vertical-align:middle;font-size:8.5pt}
-    td.bad{color:#c00000;font-weight:700}
-    .lab{text-align:right;margin-top:28pt}
-    .wm{position:absolute;left:0;right:0;top:50%;text-align:center;font-size:150pt;font-weight:800;line-height:1;color:rgba(192,0,0,${WM_ALPHA});transform:translateY(-50%) rotate(-40deg);pointer-events:none;z-index:2;letter-spacing:6pt}
-    @media print{.page{padding:0;box-shadow:none;margin:0;width:auto;min-height:0}.wm{position:fixed;top:50%}}
+    td.m{font-size:8.5pt}
+    td.bad{color:#b7192d;font-weight:700}
+    .lab{text-align:right;margin:${SIGNATURE_MM}mm 0 0;font-weight:bold;position:absolute;right:0}
+    .wm{position:absolute;inset:0;display:grid;place-items:center;font-size:125pt;font-weight:800;color:rgba(192,0,0,.16);transform:rotate(-40deg);pointer-events:none;z-index:2;letter-spacing:6pt}
+    @media screen{body{padding:12px}.page{margin:0 auto 12px;box-shadow:0 2px 8px #20263222}}
+    @media print{body{background:white;zoom:1!important}}
   </style></head><body>
-  ${pages.length ? body : `<p style="text-align:center;color:#64748b;font-family:sans-serif">Choose a pipe size and pressure to see the report.</p>`}
-  ${opts.print
-    ? `<script>window.onload=()=>{window.print()}</script>`
-    : `<script>(function(){function fit(){var w=document.documentElement.clientWidth-32;document.body.style.zoom=String(Math.min(1,w/794));}fit();window.addEventListener('resize',fit);})()</script>`}
-  </body></html>`;
+  ${pages.length ? body : '<p style="text-align:center">Choose size and pressure to see the report.</p>'}
+  <script>
+    // Fit long fields without scaling the letterhead or the signature space.
+    function fit(){
+      if(!document.documentElement.clientWidth)return;
+      document.body.style.zoom="1";
+      for(const box of document.querySelectorAll(".content")){
+      const results=box.querySelector(".results"),lab=box.querySelector(".lab");
+      const available=box.clientHeight-lab.offsetHeight-parseFloat(getComputedStyle(lab).marginTop)-2;
+      const scale=Math.min(1,available/results.offsetHeight);
+      results.style.transform="scale("+scale+")";
+      lab.style.top=results.offsetHeight*scale+"px";
+    }
+      document.body.style.zoom=String(Math.min(1,document.documentElement.clientWidth/818));
+    }
+    fit(); window.addEventListener("resize",fit); window.addEventListener("beforeprint",fit);
+    document.querySelectorAll("img").forEach(img=>img.onerror=()=>{img.alt="Letterhead unavailable. Please reload.";});
+    ${opts.print ? `window.onload=()=>{if([...document.images].every(img=>img.naturalWidth))window.print();else alert("Letterhead unavailable. Please reload and try again.")}` : ""}
+  </script></body></html>`;
 }
 
 // ─── Word (.docx) ────────────────────────────────────────────────────────────
 
 const FONT = "Calibri";
-const run = (text: string, o: { bold?: boolean; size?: number; color?: string } = {}) =>
-  new TextRun({ text, font: FONT, bold: o.bold, size: o.size ?? 22, color: o.color });
+// Word uses the paragraph style when a value is completely replaced.
+const reportText = { font: FONT, color: "auto", size: 22 };
+const run = (text: string, o: { bold?: boolean; size?: number } = {}) =>
+  new TextRun({
+    text,
+    ...reportText,
+    bold: o.bold,
+    size: o.size ?? reportText.size,
+  });
 
-const line = { style: BorderStyle.SINGLE, size: 4, color: "000000" };
+const line = { style: BorderStyle.SINGLE, size: 4, color: "9AA5B2" };
 const borders = { top: line, bottom: line, left: line, right: line };
 const COLS = [680, 2380, 1140, 2190, 2000, 1134]; // sums to 9524 = A4 width − side margins
 
-function cell(text: string, width: number, o: {
-  center?: boolean; bold?: boolean; color?: string; size?: number;
-  vMerge?: (typeof VerticalMergeType)[keyof typeof VerticalMergeType]; middle?: boolean;
-} = {}) {
+function cell(
+  text: string,
+  width: number,
+  o: {
+    heading?: boolean;
+    center?: boolean;
+    bold?: boolean;
+    size?: number;
+    vMerge?: (typeof VerticalMergeType)[keyof typeof VerticalMergeType];
+    middle?: boolean;
+  } = {},
+) {
   return new TableCell({
     width: { size: width, type: WidthType.DXA },
     borders,
+    shading: o.heading
+      ? { type: ShadingType.CLEAR, fill: "EDF0F4" }
+      : undefined,
     verticalMerge: o.vMerge,
     verticalAlign: o.middle ? VerticalAlign.CENTER : VerticalAlign.TOP,
     margins: { left: 80, right: 80, top: 30, bottom: 30 },
-    children: [new Paragraph({
-      alignment: o.center ? AlignmentType.CENTER : AlignmentType.LEFT,
-      children: [run(text, { bold: o.bold, color: o.color, size: o.size ?? 21 })],
-    })],
+    children: [
+      new Paragraph({
+        spacing: { before: 0, after: 0, line: 240 },
+        alignment: o.center ? AlignmentType.CENTER : AlignmentType.LEFT,
+        children: [run(text, { bold: o.bold, size: o.size ?? 20 })],
+      }),
+    ],
   });
 }
 
-function pageChildren(h: ReportHeader, p: PageData, sample: boolean, first: boolean) {
+function pageChildren(
+  h: ReportHeader,
+  p: PageData,
+  sample: boolean,
+  first: boolean,
+  background: ImageRun | null,
+) {
   const kids: (Paragraph | Table)[] = [];
-  kids.push(new Paragraph({
-    alignment: AlignmentType.CENTER,
-    spacing: { after: 160 },
-    children: [...(first ? [] : [new PageBreak()]), run(displayTitle(h, sample), { bold: true, size: 28 })],
-  }));
-  kids.push(new Paragraph({
-    alignment: AlignmentType.RIGHT, spacing: { before: 200, after: 280 },
-    children: [run(`Date: ${h.date}`)],
-  }));
+  kids.push(
+    new Paragraph({
+      pageBreakBefore: !first,
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 0, after: 283 },
+      keepNext: true,
+      children: [
+        ...(background ? [background] : []),
+        run(displayTitle(h, sample), { bold: true, size: 30 }),
+      ],
+    }),
+    new Paragraph({
+      alignment: AlignmentType.RIGHT,
+      spacing: { before: 0, after: 227 },
+      keepNext: true,
+      children: [run(`Date: ${h.date}`, { size: 20 })],
+    }),
+  );
   for (const l of detailLines(h, p)) {
-    kids.push(new Paragraph({
-      numbering: { reference: "bullets", level: 0 },
-      tabStops: [{ type: "left", position: 3600 }],
-      children: [run(l.label, { bold: l.bold }), run("\t"), run(l.value, { bold: l.bold })],
-    }));
+    kids.push(
+      new Paragraph({
+        spacing: { before: 0, after: 30, line: 240 },
+        tabStops: [{ type: "left", position: 2700 }],
+        children: [
+          run(l.label, { bold: l.bold }),
+          run("\t"),
+          run(l.value, { bold: l.bold }),
+        ],
+      }),
+    );
   }
-  kids.push(new Paragraph({ children: [], spacing: { after: 120 } }));
+  kids.push(
+    new Paragraph({
+      children: [],
+      spacing: { before: 0, after: 0, line: 100 },
+    }),
+  );
 
   const head = new TableRow({
     tableHeader: true,
-    children: ["S.NO.", "Characteristics", "Test method", "Required value", "Observed value", "status"]
-      .map((t, i) => cell(t, COLS[i], { center: i >= 2 })),
-  });
-  const rows = p.rows.map((r, j) => new TableRow({
-    cantSplit: true,
     children: [
-      cell(String(r.sn), COLS[0]),
-      cell(r.characteristic, COLS[1]),
-      cell(j === 0 ? h.testAsPer : "", COLS[2], {
-        center: true, middle: true, size: 17,
-        vMerge: j === 0 ? VerticalMergeType.RESTART : VerticalMergeType.CONTINUE,
+      "S.N.",
+      "Characteristics",
+      "Test method",
+      "Required value",
+      "Observed value",
+      "Status",
+    ].map((t, i) =>
+      cell(t, COLS[i], { center: true, bold: true, heading: true, size: 18 }),
+    ),
+  });
+  const rows = p.rows.map(
+    (r, j) =>
+      new TableRow({
+        cantSplit: true,
+        children: [
+          cell(String(r.sn), COLS[0]),
+          cell(r.characteristic, COLS[1]),
+          cell(j === 0 ? h.testAsPer : "", COLS[2], {
+            center: true,
+            middle: true,
+            size: 17,
+            vMerge:
+              j === 0 ? VerticalMergeType.RESTART : VerticalMergeType.CONTINUE,
+          }),
+          cell(r.required, COLS[3], { center: true }),
+          cell(r.observed, COLS[4], { center: true }),
+          cell(r.status, COLS[5], {
+            center: true,
+            bold: r.status === "Not OK",
+          }),
+        ],
       }),
-      cell(r.required, COLS[3], { center: true }),
-      cell(r.observed, COLS[4], { center: true }),
-      cell(r.status, COLS[5], { center: true, bold: r.status === "Not OK", color: r.status === "Not OK" ? "C00000" : undefined }),
-    ],
-  }));
-  kids.push(new Table({ width: { size: 9524, type: WidthType.DXA }, columnWidths: COLS, rows: [head, ...rows] }));
+  );
+  kids.push(
+    new Table({
+      width: { size: 9524, type: WidthType.DXA },
+      columnWidths: COLS,
+      rows: [head, ...rows],
+    }),
+  );
 
-  kids.push(new Paragraph({
-    alignment: AlignmentType.RIGHT, spacing: { before: 560 },
-    children: [run(h.labName)],
-  }));
+  kids.push(
+    new Paragraph({
+      alignment: AlignmentType.RIGHT,
+      spacing: { before: Math.round((SIGNATURE_MM * 1440) / 25.4), after: 0 },
+      children: [run(h.labName, { bold: true })],
+    }),
+  );
   return kids;
 }
 
-export async function buildReportDocx(h: ReportHeader, pipes: ReportPipe[], sample: boolean): Promise<Blob> {
+// Word adapts automatic text to the page theme, but leaves JPEG pixels white.
+// Remove the white matte only behind the editable body. Compositing these
+// translucent watermark pixels on white paper restores the original colors.
+async function wordLetterhead() {
+  const response = await fetch(letterhead);
+  if (
+    !response.ok ||
+    !response.headers.get("content-type")?.startsWith("image/")
+  ) {
+    throw new Error("Letterhead unavailable. Please reload and try again.");
+  }
+  const source = await response.blob();
+  const image = await createImageBitmap(source);
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Could not prepare the Word letterhead.");
+  ctx.drawImage(image, 0, 0);
+  image.close();
+  const top = Math.floor((canvas.height * PAGE.topMm) / 297);
+  const bottom = Math.ceil((canvas.height * (297 - PAGE.bottomMm)) / 297);
+  const pixels = ctx.getImageData(0, top, canvas.width, bottom - top);
+  const data = pixels.data;
+  for (let i = 0; i < data.length; i += 4) {
+    const white = Math.min(data[i], data[i + 1], data[i + 2]);
+    const alpha = 255 - white;
+    data[i + 3] = alpha;
+    if (!alpha) continue;
+    for (let c = i; c < i + 3; c++) {
+      data[c] = ((data[c] - white) * 255) / alpha;
+    }
+  }
+  ctx.putImageData(pixels, 0, top);
+  const png = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, "image/png"),
+  );
+  if (!png) throw new Error("Could not encode the Word letterhead.");
+  return png.arrayBuffer();
+}
+
+export async function buildReportDocx(
+  h: ReportHeader,
+  pipes: ReportPipe[],
+  sample: boolean,
+  includeLetterhead: boolean,
+): Promise<Blob> {
   const pages = pagesFor(pipes);
+  const artwork = includeLetterhead ? await wordLetterhead() : null;
+  // Anchor the artwork to each pipe's title so Word doesn't dim it as an inactive header.
+  const letterheadImage = () =>
+    artwork &&
+    new ImageRun({
+      type: "png",
+      data: artwork,
+      transformation: {
+        width: (210 * 96) / 25.4,
+        height: (297 * 96) / 25.4,
+      },
+      floating: {
+        horizontalPosition: {
+          relative: HorizontalPositionRelativeFrom.PAGE,
+          offset: 0,
+        },
+        verticalPosition: {
+          relative: VerticalPositionRelativeFrom.PAGE,
+          offset: 0,
+        },
+        behindDocument: true,
+        allowOverlap: true,
+        wrap: { type: TextWrappingType.NONE },
+      },
+    });
   const doc = new Document({
     creator: h.labName,
     title: displayTitle(h, sample),
-    numbering: {
-      config: [{
-        reference: "bullets",
-        levels: [{
-          level: 0, format: LevelFormat.BULLET, text: "•", alignment: AlignmentType.LEFT,
-          style: { paragraph: { indent: { left: 720, hanging: 360 } } },
-        }],
-      }],
+    styles: {
+      default: { document: { run: reportText } },
+      paragraphStyles: [{ id: "Normal", name: "Normal", run: reportText }],
     },
-    sections: [{
-      properties: {
-        page: {
-          size: { width: PAGE.widthTwips, height: PAGE.heightTwips },
-          margin: {
-            top: PAGE.twips.top, bottom: PAGE.twips.bottom,
-            left: PAGE.twips.side, right: PAGE.twips.side,
-            header: PAGE.twips.header, footer: PAGE.twips.footer,
+    sections: [
+      {
+        properties: {
+          page: {
+            size: { width: PAGE.widthTwips, height: PAGE.heightTwips },
+            margin: {
+              top: PAGE.twips.top,
+              bottom: PAGE.twips.bottom,
+              left: PAGE.twips.side,
+              right: PAGE.twips.side,
+              header: PAGE.twips.header,
+              footer: PAGE.twips.footer,
+            },
           },
         },
+        children: pages.flatMap((p, i) =>
+          pageChildren(h, p, sample, i === 0, letterheadImage()),
+        ),
       },
-      children: pages.flatMap((p, i) => pageChildren(h, p, sample, i === 0)),
-    }],
+    ],
   });
   return Packer.toBlob(doc);
 }
@@ -261,7 +481,10 @@ export async function buildReportDocx(h: ReportHeader, pipes: ReportPipe[], samp
 export function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  a.href = url; a.download = filename;
-  document.body.appendChild(a); a.click(); a.remove();
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
